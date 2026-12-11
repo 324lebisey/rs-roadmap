@@ -186,8 +186,9 @@ function weeklyRsDirection(weekDate){
   new MutationObserver(function(muts){muts.forEach(function(m){Array.prototype.forEach.call(m.addedNodes,scan);});}).observe(document.body,{childList:true,subtree:true});
   scan(document.body);
 
-  function headerCellAt(table,clientX){
-    var row=table.querySelector('tr');if(!row)return null;
+  function headerCellAt(table,target,clientX){
+    var row=table.querySelector('tr');
+    if(!row||!row.contains(target)||target.closest('.rl,.grp-c,button,input,select,textarea,[contenteditable]'))return null;
     var cells=row.children;
     for(var i=0;i<cells.length;i++){
       var c=cells[i];
@@ -198,8 +199,8 @@ function weeklyRsDirection(weekDate){
     return null;
   }
   var drag=null;
-  function startDrag(table,clientX){
-    var cell=headerCellAt(table,clientX);
+  function startDrag(table,target,clientX){
+    var cell=headerCellAt(table,target,clientX);
     if(!cell)return false;
     var sc=cell.offsetWidth?cell.getBoundingClientRect().width/cell.offsetWidth:1; /* 데스크톱은 탭에 zoom:1.25 — 화면 좌표(rect·clientX)를 CSS 폭 단위로 환산 */
     drag={table:table,startX:clientX,startW:cell.offsetWidth,sc:sc||1,w:0};
@@ -224,13 +225,13 @@ function weeklyRsDirection(weekDate){
   }
   document.addEventListener('mousedown',function(e){
     var table=e.target.closest&&e.target.closest('table.xl');
-    if(table&&startDrag(table,e.clientX))e.preventDefault();
+    if(table&&startDrag(table,e.target,e.clientX))e.preventDefault();
   });
   var hoverTable=null;
   document.addEventListener('mousemove',function(e){
     if(drag){moveDrag(e.clientX);return;}
     var table=e.target.closest&&e.target.closest('table.xl');
-    var onBorder=table&&headerCellAt(table,e.clientX);
+    var onBorder=table&&headerCellAt(table,e.target,e.clientX);
     if(hoverTable&&hoverTable!==(onBorder?table:null))hoverTable.style.cursor='';
     hoverTable=onBorder?table:null;
     if(hoverTable)hoverTable.style.cursor='col-resize';
@@ -238,12 +239,13 @@ function weeklyRsDirection(weekDate){
   document.addEventListener('mouseup',endDrag);
   document.addEventListener('dblclick',function(e){
     var table=e.target.closest&&e.target.closest('table.xl');
-    if(table&&headerCellAt(table,e.clientX))resetTable(table);
+    if(table&&headerCellAt(table,e.target,e.clientX))resetTable(table);
   });
   document.addEventListener('touchstart',function(e){
     var table=e.target.closest&&e.target.closest('table.xl');
-    if(table&&e.touches[0]&&startDrag(table,e.touches[0].clientX))e.preventDefault();
+    if(table&&e.touches[0]&&startDrag(table,e.target,e.touches[0].clientX))e.preventDefault();
   },{passive:false});
   document.addEventListener('touchmove',function(e){if(drag&&e.touches[0]){moveDrag(e.touches[0].clientX);e.preventDefault();}},{passive:false});
   document.addEventListener('touchend',endDrag);
+  document.addEventListener('touchcancel',endDrag);
 })();

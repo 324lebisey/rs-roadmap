@@ -3362,7 +3362,7 @@ function renderMoneyPlan(){
   const months=moneyPlanAmounts(year,plan);
   g('moneyPlanTitle').textContent=year+' 머니플랜';
   g('moneyPlanTable').innerHTML='<thead><tr><th scope="col">구분</th>'+
-    MONTHS.map((label,month)=>'<th scope="col" data-quarter="'+Math.floor(month/3)+'">'+label+'</th>').join('')+
+    MONTHS.map(label=>'<th scope="col">'+label+'</th>').join('')+
     '<th scope="col">연간 합계</th></tr></thead><tbody>'+
     moneyPlanRows.map(([key,label,source])=>{
       const heading=source?'<button class="money-link segtip" type="button" data-tip="'+source+'" aria-label="'+label+' · '+source+' 열기" onclick="openMoneyPlanSpecial()">'+label+' ›</button>':label;
@@ -3370,7 +3370,7 @@ function renderMoneyPlan(){
         MONTHS.map((monthLabel,month)=>{
           const val=months[month][key];
           const content=key!=='special'&&key!=='available'?'<input class="invest-input money-amount" type="text" inputmode="decimal" aria-label="'+monthLabel+' '+label+' (만원)" placeholder="–" value="'+(val?moneyPlanAmount(val):'')+'">':'';
-          return '<td data-month="'+month+'" data-quarter="'+Math.floor(month/3)+'">'+content+'</td>';
+          return '<td data-month="'+month+'">'+content+'</td>';
         }).join('')+'<td class="money-total"></td></tr>';
     }).join('')+'</tbody>';
   updateMoneyPlanTotals(year,plan);
