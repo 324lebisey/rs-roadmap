@@ -9,9 +9,9 @@
 <link rel="icon" type="image/png" href="assets/favicon.png">
 <title>RICHSISTER — 부자언니 로드맵</title>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;600;700&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=20261211-money-plan-title">
+<link rel="stylesheet" href="css/style.css?v=20261211-holding-return-pledge">
 </head>
-<body class="crimson">
+<body class="crimson" data-pledge-startup>
 <div id="navHandle" onclick="openNav()"></div>
 <div id="navDim" onclick="closeNav()"></div>
 <nav id="navDrawer">
@@ -448,10 +448,10 @@
     <div id="assetTaxPending" class="ln-hint"></div>
     <p class="ln-hint"><span id="assetTaxRealized"></span> · 기록한 해외주식만 반영한 참고용 추정<br>기본공제 250만 원 · 세율 22% (지방소득세 포함)</p>
   </section>
-  <details id="assetHoldings" class="ln" style="margin:0 0 18px">
-    <summary class="nw" style="font-size:14px;font-weight:700;cursor:pointer">지난 보유 이력</summary>
-    <button type="button" class="ln-add" onclick="openAssetHolding()">+ 지난 기록 추가</button>
-    <div id="assetHoldingList" class="ln-rows" style="margin-top:8px;word-break:keep-all;overflow-wrap:break-word"></div>
+  <details id="assetHoldings" class="ln">
+    <summary class="asset-holding-heading"><span class="ln-chev" aria-hidden="true">▸</span>지난 보유 이력</summary>
+    <button type="button" class="ln-add asset-holding-add" onclick="openAssetHolding()">+ 지난 기록 추가</button>
+    <div id="assetHoldingList"></div>
   </details>
   <div id="assetChartCap" class="as-chartcap"></div>
   <div style="background:#fff;border:1px solid var(--tbl-border);border-radius:8px;padding:14px;margin-bottom:16px;height:230px;max-width:460px;margin-left:auto;margin-right:auto"><canvas id="assetChart"></canvas></div>
@@ -1107,10 +1107,10 @@
 </div></div>
 <div id="rsPromptMod" class="modal-bg" onclick="if(event.target===this)closeM('rsPromptMod')"><div class="modal" style="max-width:340px"><h3 id="rsPromptTitle" style="margin:0 0 10px;font-size:15px;word-break:keep-all"></h3><div id="rsPromptDesc" style="font-size:13px;color:var(--gray);line-height:1.55;margin-bottom:10px;word-break:keep-all;display:none"></div><div id="rsPromptBody" style="margin-bottom:16px"></div><div class="mf"><button class="btn btn-bk" onclick="rsPromptOk()" style="white-space:nowrap">확인</button><button class="btn btn-ol" onclick="closeM('rsPromptMod')" style="white-space:nowrap">취소</button></div></div></div>
 <div id="rsConfirmMod" class="modal-bg" onclick="if(event.target===this)closeM('rsConfirmMod')"><div class="modal" style="max-width:320px"><h3 style="margin:0 0 12px;font-size:15px">확인</h3><div id="rsConfirmMsg" style="font-size:13px;white-space:pre-line;line-height:1.6;margin-bottom:16px"></div><div class="mf"><button class="btn btn-bk" onclick="rsConfirmYes()">확인</button><button class="btn btn-ol" onclick="closeM('rsConfirmMod')">취소</button></div></div></div>
-  <script src="js/app-core.js?v=20261211-money-plan-help"></script>
-  <script src="js/app-roadmap.js?v=20261211-pledge-2-7"></script>
+  <script src="js/app-core.js?v=20261211-holding-return"></script>
+  <script src="js/app-roadmap.js?v=20261211-month-forecast"></script>
   <script src="js/app-storage.js?v=20261211-money-plan-edit"></script>
-  <script src="js/app-daily.js?v=20261211-money-plan"></script>
-  <script src="js/app.js?v=20261211-money-plan-edit"></script>
+  <script src="js/app-daily.js?v=20261211-month-forecast"></script>
+  <script src="js/app.js?v=20261211-pledge-startup"></script>
 </body>
 </html>
