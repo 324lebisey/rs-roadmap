@@ -1285,6 +1285,7 @@ function soldAssetRow(a,desktop){
 function renderAssetHoldings(closed,trades){
   var box=g('assetHoldingList');
   if(!box)return;
+  var openPositions=new Set(Array.from(box.querySelectorAll('details[data-holding][open]'),row=>row.dataset.holding));
   var active=assets.filter(function(a){return a.name&&a.type!=='대출';});
   var ended=closed.filter(function(a){return !a.partialOf;}).sort(function(a,b){return b.holdingEnd.localeCompare(a.holdingEnd);});
   var displayed=active.concat(ended.filter(function(a){return a.keepInList;}));
@@ -1347,50 +1348,65 @@ function renderAssetHoldings(closed,trades){
       (history||'<div class="ln-hint">기록한 거래가 없어요.</div>')+
       (item.holdingEnd?'<div class="ln-row">'+soldAssetPlacementButton(item,false)+'</div>':'');
   });
-  function holding(a){
+  function holding(a,result){
     var id=String(a.id),period=dlEsc(a.holdingStart||'시작일 미입력')+' ~ '+dlEsc(a.holdingEnd||'보유 중');
-    if(a.holdingEnd&&!assetIsStock(a.type)&&Number.isSafeInteger(a.holdingGain)){
-      period+=' · <span class="nw">실현손익 '+(a.holdingGain>0?'+':'')+fmtComma(a.holdingGain)+'원</span>';
-    }
     var history=events.get(id)||[];
-    var actions=pastTradeButtons(a);
-    if(assetIsStock(a.type))actions='<span style="display:flex;flex-wrap:wrap;gap:4px 12px">'+actions+soldAssetPlacementButton(a,true)+'</span>';
-    if(a.holdingEnd&&!a.saleRemoved){
-      if(assetIsStock(a.type))history=history.concat(a);
-      else actions=tradeButtons(a,false);
+    if(!assetIsStock(a.type)){
+      if(a.holdingEnd&&Number.isSafeInteger(a.holdingGain)){
+        period+=' · <span class="nw">실현손익 '+(a.holdingGain>0?'+':'')+fmtComma(a.holdingGain)+'원</span>';
+      }
+      var actions=a.holdingEnd&&!a.saleRemoved?tradeButtons(a,false):'';
+      return '<div data-holding="'+dlEsc(id)+'"><div class="ln-row"><span style="min-width:0"><b>'+dlEsc(a.name)+'</b><br>'+period+'</span>'+actions+'</div>'+
+        historyRows(history,a.name)+'</div>';
     }
-    return '<div data-holding="'+dlEsc(id)+'"><div class="ln-row"><span style="min-width:0"><b>'+dlEsc(a.name)+'</b><br>'+period+'</span>'+actions+'</div>'+
-      historyRows(history,a.name)+'</div>';
+    if(a.holdingEnd&&!a.saleRemoved)history=history.concat(a);
+    var gain=result?result.gain:null;
+    var rate=result&&result.cost?gain/result.cost*100:null;
+    var sign=gain>0?' is-gain':gain<0?' is-loss':'';
+    var money=gain===null?'—':(gain>0?'+':'')+fmtComma(gain)+'원';
+    var resultHtml='<span class="asset-closed-result"><strong class="nw'+sign+'" aria-label="실현손익 '+money+'">'+money+'</strong>'+
+      '<span class="asset-closed-rate'+(rate===null?'':sign)+'" aria-label="실현 수익률 '+(rate===null?'계산할 수 없음':rateLabel(rate))+'">'+rateLabel(rate)+'</span></span>';
+    return '<details class="asset-closed-position" data-holding="'+dlEsc(id)+'"'+(openPositions.has(id)?' open':'')+'>'+
+      '<summary class="asset-closed-summary"><strong class="asset-closed-name">'+dlEsc(a.name)+'</strong>'+
+        '<time class="asset-closed-date" aria-label="'+(a.saleRemoved?'종료일 ':'매도일 ')+dlEsc(a.holdingEnd)+'" datetime="'+dlEsc(a.holdingEnd)+'">'+dlEsc(a.holdingEnd)+'</time>'+
+        resultHtml+'<span class="ln-chev" aria-hidden="true">▾</span></summary>'+
+      '<div class="asset-closed-body"><div class="ln-hint">'+period+'</div>'+
+        historyRows(history,a.name)+
+        '<div class="asset-closed-actions">'+pastTradeButtons(a)+soldAssetPlacementButton(a,true)+'</div></div></details>';
   }
   function realizedPosition(a){
     if(a.saleRemoved)return null;
     var all=events.get(String(a.id))||[];
     var sales=all.filter(function(row){return row.partialOf;}).concat(a);
     if(sales.some(function(row){return !Number.isSafeInteger(row.holdingGain);}))return null;
+    var gain=sales.reduce(function(sum,row){return sum+row.holdingGain;},0);
     var cost=0;
     if(sales.every(function(row){return Number.isSafeInteger(row.soldCost)&&row.soldCost>0;})){
       cost=sales.reduce(function(sum,row){return sum+row.soldCost;},0);
     }else{
       var buys=all.filter(function(row){return row.buyOf;});
       if(!buys.length||buys.some(function(row){return !assetPositiveQuantity(row.buyQuantity)||!Number.isSafeInteger(row.buyCost)||row.buyCost<=0;})||
-        sales.some(function(row){return !assetPositiveQuantity(row.saleQuantity);}))return null;
+        sales.some(function(row){return !assetPositiveQuantity(row.saleQuantity);}))return {cost:null,gain:gain};
       var bought=buys.reduce(function(sum,row){return sum+Number(row.buyQuantity);},0);
       var sold=sales.reduce(function(sum,row){return sum+Number(row.saleQuantity);},0);
-      if(Math.abs(bought-sold)>Math.max(bought,sold)*1e-12)return null;
+      if(Math.abs(bought-sold)>Math.max(bought,sold)*1e-12)return {cost:null,gain:gain};
       cost=buys.reduce(function(sum,row){return sum+row.buyCost;},0);
     }
-    return {cost:cost,gain:sales.reduce(function(sum,row){return sum+row.holdingGain;},0)};
+    return {cost:cost,gain:gain};
   }
-  function pastReturn(items){
-    var complete=items.map(realizedPosition).filter(Boolean);
+  function rateLabel(rate){
+    return rate===null?'—':(rate>0?'+':'')+rate.toFixed(1)+'%';
+  }
+  function pastReturn(results){
+    var complete=results.filter(function(row){return row&&row.cost;});
     var cost=complete.reduce(function(sum,a){return sum+a.cost;},0);
     var gain=complete.reduce(function(sum,a){return sum+a.gain;},0);
     var rate=cost?gain/cost*100:null;
-    var text=rate===null?'—':(rate>0?'+':'')+rate.toFixed(1)+'%';
-    return '<span data-past-return style="font-size:13px;color:var(--gray);font-weight:500;white-space:nowrap">실현 수익률 '+text+
-      (complete.length<items.length?' ('+complete.length+'/'+items.length+'건 반영)':'')+'</span>';
+    var sign=rate>0?' is-gain':rate<0?' is-loss':'';
+    return '<span class="asset-history-return" data-past-return>실현 수익률 <strong class="nw'+sign+'">'+rateLabel(rate)+'</strong>'+
+      (complete.length<results.length?' <span class="nw">'+complete.length+'/'+results.length+'건 반영</span>':'')+'</span>';
   }
-  function group(title,items){
+  function group(items){
     if(!items.length)return '';
     var byType=new Map();
     items.forEach(function(a){
@@ -1399,14 +1415,16 @@ function renderAssetHoldings(closed,trades){
       byType.get(type).push(a);
     });
     var order=Array.from(new Set(ASSET_TYPES.concat(Array.from(byType.keys()))));
-    return '<div class="ln-row"><strong class="nw">'+title+' '+items.length+'건</strong></div>'+
-      order.filter(function(type){return byType.has(type);}).map(function(type){
-        var groupItems=byType.get(type);
-        return '<div data-asset-history-type="'+dlEsc(type)+'"><div class="ln-row" style="padding:8px 0"><strong style="font-size:14px;color:var(--ac);white-space:nowrap">'+dlEsc(type)+'</strong>'+
-          (assetIsStock(type)?pastReturn(groupItems):'')+'</div>'+groupItems.map(holding).join('')+'</div>';
-      }).join('');
+    return '<div class="asset-history-group">'+order.filter(function(type){return byType.has(type);}).map(function(type){
+      var groupItems=byType.get(type);
+      var results=assetIsStock(type)?groupItems.map(realizedPosition):null;
+      return '<div data-asset-history-type="'+dlEsc(type)+'"><div class="asset-history-group-heading">'+
+        '<strong class="asset-history-type">'+dlEsc(type)+' <span class="asset-history-count">'+groupItems.length+'건</span></strong>'+
+        (results?pastReturn(results):'')+'</div>'+
+        groupItems.map(function(item,index){return holding(item,results&&results[index]);}).join('')+'</div>';
+    }).join('')+'</div>';
   }
-  box.innerHTML=group('보유 종료',ended.filter(function(a){return !a.keepInList;}))+
+  box.innerHTML=group(ended.filter(function(a){return !a.keepInList;}))+
     (orphaned.length?'<div class="ln-row"><strong class="nw">연결된 보유 항목이 없는 거래</strong></div>'+orphaned.map(function(a){return transaction(a);}).join(''):'');
   if(!box.innerHTML)box.innerHTML='<p class="ln-none">종료한 보유 이력이 여기에 표시돼요.</p>';
 }

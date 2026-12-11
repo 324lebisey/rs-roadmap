@@ -1070,9 +1070,8 @@ function renderDashboard(){
       var _prevTxt=_mstat.prevTotal>0?(' · 전월보다 <b class="dash-em">'+(_mstat.prevDelta>=0?'+':'')+fmtWon(_mstat.prevDelta)+'</b>'):'';
       monthCards+="<div class='dash-card dash-clickable' onclick=\"goDashDailyMonth()\"><div class='dash-card-t'>🧾 이번 달 소비</div><div class='dash-card-v'>"+fmtWon(_mstat.total)+"</div><div class='dash-card-sub'>"+(_mstat.topCat?('가장 많이 쓴 곳 '+dlEsc(_mstat.topCat)+' <b class="dash-em">'+fmtWon(_mstat.topAmt)+'</b>'):'')+_budTxt+_prevTxt+"</div></div>";
     }
-    if(_mstat.total>0&&typeof anaSlideProjection==='function'&&typeof monthKey==='function'&&typeof monthFirstDate==='function'&&typeof monthLastDate==='function'){
-      var _tmk=monthKey(todayStr());
-      var _projHtml=anaSlideProjection(monthFirstDate(_tmk),monthLastDate(_tmk),_mstat.total);
+    if(typeof anaSlideProjection==='function'){
+      var _projHtml=anaSlideProjection();
       if(_projHtml)monthCards+="<div class='dash-card dash-card-flush dash-clickable' onclick=\"goDashDailyAnalysis()\">"+_projHtml+"</div>";
     }
   }

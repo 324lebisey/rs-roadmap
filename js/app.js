@@ -122,9 +122,13 @@ function initApp(){
   // 시작 화면 — 사용자가 고른 게 daily가 아니면 그 탭으로. 안 골랐으면 지금처럼 daily 그대로(기존 동작 안 바뀜)
   try{var _dt=getDefaultTab();if(_dt!=='daily')showTab(_dt);}catch(e){}
 }
-initApp();
-syncMoneyPlanYear();
-openMoneyPledge();
+try{
+  initApp();
+  syncMoneyPlanYear();
+  openMoneyPledge();
+}finally{
+  document.body.removeAttribute('data-pledge-startup');
+}
 document.addEventListener('visibilitychange',function(){
   if(document.hidden)return;
   const year=moneyPlanYear();
