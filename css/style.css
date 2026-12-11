@@ -251,7 +251,7 @@ body.nav-pinned #navDrawer{transform:translateX(0)!important}
 /* ── 표 ── */
 .tbl-title,#moneyPlanTitle{font-family:var(--serif);font-weight:600;letter-spacing:.04em}
 .tbl-title{font-size:17px;text-align:center;padding:9px;border:1px solid var(--tbl-border);border-bottom:none;background:#fff}
-.tbl-wrap{display:block;min-width:0;max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;touch-action:pan-y;margin-bottom:0;width:100%}
+.tbl-wrap{display:block;min-width:0;max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;touch-action:pan-x pan-y;margin-bottom:0;width:100%}
 .st-table-wrap{margin:0;overflow-x:scroll!important;overflow-y:hidden;-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y}
 .st-table{width:100%;min-width:650px;table-layout:fixed;border-collapse:separate;border-spacing:0;white-space:nowrap}
 .st-table .st-col-cat{width:100px}
@@ -1076,7 +1076,6 @@ input[type=checkbox]{accent-color:var(--ac)}
 .money-link{border:0;background:none;padding:2px 0;color:var(--ac);font:inherit;font-weight:650;white-space:nowrap;cursor:pointer}
 .money-block{border-top:1px solid var(--tbl-border);padding-top:12px;margin-bottom:25px}
 .money-block h3{font-size:17px}
-.money-quarter{display:none}
 .money-table{width:100%;table-layout:fixed;border-collapse:collapse;font-size:clamp(10px,1.3vw,14px);font-variant-numeric:tabular-nums}
 .money-table th,.money-table td{padding:7px 3px;border-bottom:1px solid var(--tbl-border);vertical-align:middle}
 .money-table th{font-weight:650;white-space:nowrap}
@@ -1098,12 +1097,7 @@ input[type=checkbox]{accent-color:var(--ac)}
 .crimson .money-goal-fields label span{color:#ac7183}
 .money-goal-fields textarea{display:block;margin:1px 0 0;line-height:1.5;word-break:keep-all;overflow-wrap:break-word;color:inherit;border-bottom-color:var(--tbl-border);field-sizing:content;min-height:3em}
 @media(max-width:760px){
-  .money-quarter{display:inline-flex;align-items:baseline;gap:4px}
-  .money-table{font-size:clamp(11px,2.8vw,14px)}
-  .money-table[data-visible-quarter="0"] [data-quarter]:not([data-quarter="0"]),
-  .money-table[data-visible-quarter="1"] [data-quarter]:not([data-quarter="1"]),
-  .money-table[data-visible-quarter="2"] [data-quarter]:not([data-quarter="2"]),
-  .money-table[data-visible-quarter="3"] [data-quarter]:not([data-quarter="3"]){display:none}
+  .money-table{font-size:clamp(11px,2.8vw,14px);min-width:calc(816px + 12.6em)}
 }
 @media(max-width:590px){
   .money-timeline{grid-template-columns:1fr;gap:14px}
