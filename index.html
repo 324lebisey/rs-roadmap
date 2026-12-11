@@ -9,7 +9,7 @@
 <link rel="icon" type="image/png" href="assets/favicon.png">
 <title>RICHSISTER — 부자언니 로드맵</title>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;600;700&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=20261020-reconcile">
+<link rel="stylesheet" href="css/style.css?v=20261211-money-plan-title">
 </head>
 <body class="crimson">
 <div id="navHandle" onclick="openNav()"></div>
@@ -28,6 +28,7 @@
         <button type="button" class="nav-fold-btn" id="navFoldBtn-roadmap" onclick="toggleNavFold('roadmap')">▸</button>
       </div>
       <div class="nav-sub" id="navSub-roadmap">
+        <button class="tab nav-sub-item" type="button" onclick="showTab('moneyplan')">머니플랜</button>
         <button type="button" class="nav-sub-item" onclick="pickRmTab('short')">단기 로드맵</button>
         <button type="button" class="nav-sub-item" onclick="pickRmTab('mid')">중기 로드맵</button>
         <button type="button" class="nav-sub-item" onclick="pickRmTab('long')">장기 로드맵</button>
@@ -202,6 +203,10 @@
 <!-- 일일 기록 -->
 <!-- 대시보드(§4.2-20 STEP 3 · 읽기 전용, 자체 산식 없음 — 전부 원본 함수 값을 표시만 함) -->
 <div id="dashboard" class="section">
+  <div class="money-heading money-dashboard">
+    <h2 id="moneyDashboardTitle"></h2>
+    <button id="moneyDashboardLink" class="money-link" type="button" onclick="openMoneyPlanYear(moneyPlanYear())"></button>
+  </div>
   <div class="empty-guide">💡 로드맵·자산<!--@comm-start-->·프로젝트<!--@comm-end--> 곳곳의 숫자를 한눈에 모아 보여줘요. 여기서 값을 고치지는 않아요 — 고치려면 해당 탭으로 가세요.</div>
   <div id="dashboardBody"></div>
 </div>
@@ -418,13 +423,36 @@
       <div id="assetTotalSub" class="as-top-sub"></div>
     </div>
     <div class="as-top-r">
-      <button type="button" class="btn btn-ol" onclick="addAsset()" style="font-size:13px;padding:6px 12px">+ 항목 추가</button>
+      <div style="display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px">
+        <button type="button" class="btn btn-ol" onclick="addAsset()" style="font-size:13px;padding:6px 12px">+ 항목 추가</button>
+        <button type="button" class="btn btn-ol" onclick="openAssetBuy()" style="font-size:13px;padding:6px 12px;white-space:nowrap">+ 주식 첫 매수</button>
+      </div>
       <button type="button" class="as-link" onclick="reflectAssetsToRoadmap()">장기 로드맵 시작 자산에 반영 ›</button>
     </div>
   </div>
   <div>
   <div style="margin-bottom:18px"><div id="assetTable"></div></div>
   <div id="assetTrackSummary"></div>
+  <section id="assetTaxSummary" class="ln" hidden style="margin:0 0 18px;word-break:keep-all;overflow-wrap:break-word">
+    <div class="ln-row">
+      <strong style="font-size:14px">해외주식 예상 양도세</strong>
+      <select id="assetTaxYear" class="ln-in" aria-label="양도세 귀속연도" onchange="renderAssetSummary()"></select>
+    </div>
+    <div class="ln-rows">
+      <div class="ln-row" data-tax="actual"><span>실제 매도 기준</span><b id="assetTaxActual" class="nw"></b></div>
+      <div id="assetTaxProjection" data-tax="projected">
+        <div class="ln-row"><span>현재 보유분까지 매도할 경우</span><b id="assetTaxProjected" class="nw"></b></div>
+        <div id="assetTaxProjectionNote" class="ln-hint"></div>
+      </div>
+    </div>
+    <div id="assetTaxPending" class="ln-hint"></div>
+    <p class="ln-hint"><span id="assetTaxRealized"></span> · 기록한 해외주식만 반영한 참고용 추정<br>기본공제 250만 원 · 세율 22% (지방소득세 포함)</p>
+  </section>
+  <details id="assetHoldings" class="ln" style="margin:0 0 18px">
+    <summary class="nw" style="font-size:14px;font-weight:700;cursor:pointer">지난 보유 이력</summary>
+    <button type="button" class="ln-add" onclick="openAssetHolding()">+ 지난 기록 추가</button>
+    <div id="assetHoldingList" class="ln-rows" style="margin-top:8px;word-break:keep-all;overflow-wrap:break-word"></div>
+  </details>
   <div id="assetChartCap" class="as-chartcap"></div>
   <div style="background:#fff;border:1px solid var(--tbl-border);border-radius:8px;padding:14px;margin-bottom:16px;height:230px;max-width:460px;margin-left:auto;margin-right:auto"><canvas id="assetChart"></canvas></div>
   </div>
@@ -434,6 +462,67 @@
   </div>
   <div id="assetHistBox"></div>
   <div style="background:#fff;border:1px solid var(--tbl-border);border-radius:8px;padding:14px;margin-bottom:16px;height:220px"><canvas id="assetTrendChart"></canvas></div>
+  <div class="modal-bg" id="assetBuyModal" onclick="if(event.target===this)closeM('assetBuyModal')">
+    <form id="assetBuyForm" class="modal ln" aria-labelledby="assetBuyTitle" onsubmit="submitAssetBuy(event)" novalidate style="max-width:390px;word-break:keep-all;overflow-wrap:break-word">
+      <h3 id="assetBuyTitle"></h3>
+      <p id="assetBuyHint" class="ln-hint"></p>
+      <div class="ln-rows">
+        <label class="ln-row" for="assetBuyName"><span class="ln-k">종목명</span><input id="assetBuyName" class="invest-input" required></label>
+        <label class="ln-row" for="assetBuyType"><span class="ln-k">자산 유형</span><select id="assetBuyType" class="ln-in" onchange="updateAssetPriceInput(g('assetBuyPrice'),this.value)"><option>국내주식</option><option selected>해외주식</option></select></label>
+        <label class="ln-row" for="assetBuyDate"><span class="ln-k">매수일</span><input type="date" id="assetBuyDate" class="ln-in" required></label>
+        <label class="ln-row" for="assetBuyQuantity"><span class="ln-k">매수 수량</span><input id="assetBuyQuantity" class="invest-input" inputmode="decimal" placeholder="예) 0.75" maxlength="24" required></label>
+        <label class="ln-row" for="assetBuyPrice"><span class="ln-k">주당 매수가</span><span class="ln-ctl"><input id="assetBuyPrice" class="invest-input" placeholder="예) 185.50 USD" maxlength="60" required oninput="if(g('assetBuyType').value==='국내주식')updateAssetPriceInput(this,'국내주식')"><span class="ln-u" hidden>원</span></span></label>
+        <label class="ln-row" for="assetBuyCost"><span class="ln-k">이번 매수 원가 (원)</span><input id="assetBuyCost" class="invest-input" inputmode="numeric" required></label>
+        <div id="assetBuyPreviousRow" hidden>
+          <label class="ln-row" for="assetBuyPrevious"><span class="ln-k">기존 취득원가 (원)</span><input id="assetBuyPrevious" class="invest-input" inputmode="numeric"></label>
+        </div>
+        <div id="assetBuyValueRow" hidden>
+          <label class="ln-row" for="assetBuyValue"><span class="ln-k">전체 현재 평가액 (원)</span><input id="assetBuyValue" class="invest-input" inputmode="numeric"></label>
+        </div>
+      </div>
+      <p id="assetBuyError" class="ln-hint" role="alert"></p>
+      <div class="ln-foot end">
+        <button type="button" class="btn btn-ol nw" onclick="closeM('assetBuyModal')">취소</button>
+        <button type="submit" class="btn btn-bk nw">이력 저장</button>
+      </div>
+    </form>
+  </div>
+  <div class="modal-bg" id="assetHoldingModal" onclick="if(event.target===this)closeM('assetHoldingModal')">
+    <form id="assetHoldingForm" class="modal ln" aria-labelledby="assetHoldingTitle" onsubmit="submitAssetHolding(event)" novalidate style="max-width:390px;word-break:keep-all;overflow-wrap:break-word">
+      <h3 id="assetHoldingTitle"></h3>
+      <p id="assetHoldingCloseNote" class="ln-hint">저장하면 이 항목의 보유가 종료되고 자산별 이력에 남아요.</p>
+      <div class="ln-rows">
+        <label class="ln-row" for="assetHoldingName"><span id="assetHoldingNameLabel" class="ln-k">항목명</span><input id="assetHoldingName" class="invest-input" required></label>
+        <label class="ln-row" for="assetHoldingType"><span class="ln-k">자산 유형</span><select id="assetHoldingType" class="ln-in" onchange="updateAssetHoldingFields()"></select></label>
+        <div id="assetHoldingStartRow">
+          <label class="ln-row" for="assetHoldingStart"><span class="ln-k">보유 시작일</span><input type="date" id="assetHoldingStart" class="ln-in"></label>
+        </div>
+        <label class="ln-row" for="assetHoldingEnd"><span id="assetHoldingEndLabel" class="ln-k">보유 종료일</span><input type="date" id="assetHoldingEnd" class="ln-in" required></label>
+        <div id="assetHoldingSettlementRow" hidden>
+          <label class="ln-row" for="assetHoldingSettled"><span class="ln-k">매도 결제일</span><input type="date" id="assetHoldingSettled" class="ln-in"></label>
+        </div>
+        <label class="ln-row" for="assetHoldingGain"><span class="ln-k">실현손익 (원)</span><input id="assetHoldingGain" class="invest-input" placeholder="예) -500,000"></label>
+        <div id="assetSaleDetails" hidden>
+          <label class="ln-row" for="assetSaleQuantity"><span class="ln-k">매도 수량 (선택)</span><input id="assetSaleQuantity" class="invest-input" inputmode="decimal" placeholder="예) 0.75" maxlength="24"></label>
+          <label class="ln-row" for="assetSaleUnitPrice"><span class="ln-k">주당 매도가 (선택)</span><span class="ln-ctl"><input id="assetSaleUnitPrice" class="invest-input" placeholder="예) 185.50 USD" maxlength="60" oninput="if(g('assetHoldingType').value==='국내주식')updateAssetPriceInput(this,'국내주식')"><span id="assetSalePriceUnit" class="ln-u" hidden>원</span></span></label>
+        </div>
+        <div id="assetSoldCostRow" hidden>
+          <label class="ln-row" for="assetSoldCost"><span class="ln-k">매도분 취득원가 (원)</span><input id="assetSoldCost" class="invest-input" inputmode="numeric" placeholder="선택"></label>
+        </div>
+        <div id="assetRemainingFields" hidden>
+          <label class="ln-row" for="assetRemainingCost"><span class="ln-k">남은 취득원가 (원)</span><input id="assetRemainingCost" class="invest-input" inputmode="numeric"></label>
+          <label class="ln-row" for="assetRemainingValue"><span class="ln-k">남은 평가액 (원)</span><input id="assetRemainingValue" class="invest-input" inputmode="numeric"></label>
+        </div>
+      </div>
+      <label id="assetHoldingArchiveChoice" class="ln-hint" hidden><input id="assetHoldingArchiveNow" type="checkbox"> 지금 지난 보유 이력으로 이동</label>
+      <p id="assetHoldingTaxHint" class="ln-hint">해외주식은 증권사 자료의 결제일과 원화 손익을 입력하면 예상 양도세에 반영돼요.</p>
+      <p id="assetHoldingError" class="ln-hint" role="alert"></p>
+      <div class="ln-foot end">
+        <button type="button" class="btn btn-ol nw" onclick="closeM('assetHoldingModal')">취소</button>
+        <button type="submit" class="btn btn-bk nw">이력 저장</button>
+      </div>
+    </form>
+  </div>
   <div class="modal-bg" id="assetTypeModal" onclick="if(event.target===this)closeM('assetTypeModal')">
     <div class="modal" style="max-width:320px">
       <h3>새 유형 추가</h3>
@@ -445,6 +534,49 @@
     </div>
   </div>
 </div>
+
+<section id="moneyplan" class="section" aria-labelledby="moneyPlanTitle">
+  <div class="money-heading">
+    <h2 id="moneyPlanTitle"></h2>
+    <label for="moneyPlanYear">계획 연도</label>
+    <select id="moneyPlanYear" onchange="renderMoneyPlan()"></select>
+    <button class="money-link" type="button" onclick="openMoneyPledge()">부자 서약서 다시 보기</button>
+  </div>
+  <section class="money-block" aria-labelledby="moneyPlanBudgetTitle">
+    <div class="money-heading">
+      <h3 id="moneyPlanBudgetTitle">월별 수입·지출 계획</h3>
+      <label class="money-quarter">보기
+        <select aria-label="표에 표시할 분기" onchange="g('moneyPlanTable').dataset.visibleQuarter=this.value">
+          <option value="0">1–3월</option><option value="1">4–6월</option>
+          <option value="2">7–9월</option><option value="3">10–12월</option>
+        </select>
+      </label>
+      <span class="money-unit">단위 만원</span>
+    </div>
+    <table id="moneyPlanTable" class="money-table" data-visible-quarter="0" aria-labelledby="moneyPlanBudgetTitle" onchange="saveMoneyPlanField(event)"></table>
+  </section>
+  <section class="money-block" aria-labelledby="moneyPlanGoalsTitle">
+    <h3 id="moneyPlanGoalsTitle">장기 목표</h3>
+    <ol id="moneyPlanGoals" class="money-timeline" onchange="saveMoneyPlanField(event)"></ol>
+  </section>
+</section>
+
+<dialog id="moneyPledge" class="money-pledge" aria-labelledby="moneyPledgeTitle" oncancel="event.preventDefault();closeMoneyPledge()">
+  <div class="money-pledge-page">
+    <span id="moneyPledgeYear" class="money-pledge-year"></span>
+    <h2 id="moneyPledgeTitle" tabindex="-1" autofocus>부자 서약서</h2>
+    <p>
+      <span class="money-pledge-line">나 <span id="moneyPledgeBlank">＿＿＿</span><button id="moneyPledgeName" type="button" aria-label="서약서 이름 수정" onclick="editMoneyPledgeName()" hidden></button><span id="moneyPledgeParticle">은(는)</span> 지금 이 순간부터</span>
+      <span class="money-pledge-line">부자가 되는 길을 묵묵히 흔들리지 않고 걸어갈 것임을 나 자신과 약속합니다.</span>
+      <span class="money-pledge-line">오늘의 작은 선택을 쌓아<br>미래의 나에게 더 많은 선택지를 남기겠습니다.</span>
+    </p>
+    <form id="moneyPledgeForm" class="money-pledge-form" onsubmit="saveMoneyPledgeName(event)">
+      <label for="moneyPledgeInput">이름</label>
+      <input id="moneyPledgeInput" class="invest-input" autocomplete="name" maxlength="24" required>
+      <button type="submit">서약하기</button>
+    </form>
+  </div>
+</dialog>
 
 <!-- 단기 -->
 <!-- 로드맵(단·중·장기 병합 · §4.2-27) -->
@@ -477,6 +609,7 @@
       </div>
     </div>
     <button class="btn btn-ol" onclick="addCustomRow('short')">+ 항목 추가</button>
+    <button class="btn btn-ol" type="button" onclick="openShortSavingsPlan()">머니플랜에서 목표액 수정</button>
     <div style="position:relative">
       <button class="btn btn-ol segtip" id="tblSetBtn-sh" onclick="toggleTblSet('sh')" data-tip="표 설정">⚙ 표 설정</button>
       <div id="tblSet-sh" class="tbl-set-panel" style="display:none;position:fixed;background:#fff;border:1px solid var(--tbl-border);border-radius:10px;box-shadow:0 8px 30px rgba(0,0,0,.14);padding:12px 16px;z-index:40;min-width:200px">
@@ -974,10 +1107,10 @@
 </div></div>
 <div id="rsPromptMod" class="modal-bg" onclick="if(event.target===this)closeM('rsPromptMod')"><div class="modal" style="max-width:340px"><h3 id="rsPromptTitle" style="margin:0 0 10px;font-size:15px;word-break:keep-all"></h3><div id="rsPromptDesc" style="font-size:13px;color:var(--gray);line-height:1.55;margin-bottom:10px;word-break:keep-all;display:none"></div><div id="rsPromptBody" style="margin-bottom:16px"></div><div class="mf"><button class="btn btn-bk" onclick="rsPromptOk()" style="white-space:nowrap">확인</button><button class="btn btn-ol" onclick="closeM('rsPromptMod')" style="white-space:nowrap">취소</button></div></div></div>
 <div id="rsConfirmMod" class="modal-bg" onclick="if(event.target===this)closeM('rsConfirmMod')"><div class="modal" style="max-width:320px"><h3 style="margin:0 0 12px;font-size:15px">확인</h3><div id="rsConfirmMsg" style="font-size:13px;white-space:pre-line;line-height:1.6;margin-bottom:16px"></div><div class="mf"><button class="btn btn-bk" onclick="rsConfirmYes()">확인</button><button class="btn btn-ol" onclick="closeM('rsConfirmMod')">취소</button></div></div></div>
-  <script src="js/app-core.js?v=20261020-reconcile"></script>
-  <script src="js/app-roadmap.js?v=20261020-reconcile"></script>
-  <script src="js/app-storage.js?v=20261020-reconcile"></script>
-  <script src="js/app-daily.js?v=20261201-month-budget"></script>
-  <script src="js/app.js?v=20261020-reconcile"></script>
+  <script src="js/app-core.js?v=20261211-money-plan-help"></script>
+  <script src="js/app-roadmap.js?v=20261211-pledge-2-7"></script>
+  <script src="js/app-storage.js?v=20261211-money-plan-edit"></script>
+  <script src="js/app-daily.js?v=20261211-money-plan"></script>
+  <script src="js/app.js?v=20261211-money-plan-edit"></script>
 </body>
 </html>

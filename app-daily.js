@@ -411,6 +411,9 @@ function specialCatNames(){if(!dailyTree)loadDailyCats();return Object.keys((dai
 function loadSpecialPlan(){try{var v=JSON.parse(localStorage.getItem('rs_special_plan')||'null');specialPlanData=(v&&typeof v==='object'&&!Array.isArray(v))?v:{};}catch(e){specialPlanData={};}}
 function saveSpecialPlan(){try{lsSet('rs_special_plan',JSON.stringify(specialPlanData));}catch(e){}specialOvVer++;}
 function specialYearData(yr,create){if(!specialPlanData)loadSpecialPlan();var k=String(yr);var yd=specialPlanData[k];if(!yd){if(!create)return null;yd=specialPlanData[k]={ev:['','','','','','','','','','','',''],b:{}};}else{if(!yd.ev||!Array.isArray(yd.ev)||yd.ev.length!==12)yd.ev=['','','','','','','','','','','',''];if(!yd.b||typeof yd.b!=='object')yd.b={};}return yd;}
+function specialMonthBudget(data,names,month){
+  return names.reduce(function(sum,name){return sum+(parseFloat(data?.b?.[name]?.[month])||0);},0);
+}
 function specialBudgetOverlay(ds){var mk=monthKey(ds||todayStr());var ck=mk+'|'+specialOvVer;if(specialOvCache.k===ck)return specialOvCache.v;var out={};try{var yr=mk.slice(0,4),mi=parseInt(mk.slice(5,7),10)-1;var yd=specialYearData(yr,false);if(yd){specialCatNames().forEach(function(c){var arr=yd.b[c];var v=arr?(parseFloat(arr[mi])||0):0;if(v>0)out[c]=v;});}}catch(e){out={};}specialOvCache={k:ck,v:out};return out;}
 function catBudgetMap(scope,ds){var m=bReadMap(scope,ds);if(scope!=='monthly')return m;var ov=loanBudgetOverlay(ds||todayStr());var ov2=specialBudgetOverlay(ds||todayStr());var ks=Object.keys(ov);var ks2=Object.keys(ov2);var stale=Object.keys(m).filter(function(k){return k.indexOf('대출이자::')===0&&!(k in ov);});if(!ks.length&&!ks2.length&&!stale.length)return m;var c=Object.assign({},m);stale.forEach(function(k){delete c[k];});ks.forEach(function(k){c[k]=ov[k];});ks2.forEach(function(k){c[k]=ov2[k];});return c;}function setSpecialEvent(yr,mi,val){var yd=specialYearData(yr,true);yd.ev[mi]=String(val||'');saveSpecialPlan();renderActiveView();}
 function setSpecialAmt(yr,cat,mi,val){var yd=specialYearData(yr,true);var n=parseFloat(String(val).replace(/,/g,''));n=(isNaN(n)||n<0)?0:n;if(!yd.b[cat]||!Array.isArray(yd.b[cat])||yd.b[cat].length!==12)yd.b[cat]=[0,0,0,0,0,0,0,0,0,0,0,0];yd.b[cat][mi]=n;saveSpecialPlan();renderActiveView();}
@@ -2887,7 +2890,7 @@ function renderSpecialView(){
   /* 단기 로드맵(.xl)과 같은 표 문법 재사용 — sticky 항목 열(.rl) · 테마 헤더(.col-hdr) · 합계 열(.sum-cell) · 합계 행(.r-total) */
   var hdr='<td class="rl col-hdr">항목</td>'+monLabels.map(function(m){return '<td class="col-hdr" style="text-align:center">'+m+'</td>';}).join('')+'<td class="col-hdr" style="text-align:center">합계</td>';
   var evRow='<tr><td class="rl sp-memo-rl">메모</td>'+monLabels.map(function(m,mi){var v=(yd&&yd.ev&&yd.ev[mi])||'';return '<td class="sp-memo-td" style="padding:4px"><textarea class="sp-memo-in" rows="1" placeholder="메모" oninput="ar(this)" onchange="setSpecialEvent('+yr+','+mi+',this.value)">'+dlEsc(v)+'</textarea></td>';}).join('')+'<td class="sp-memo-td"></td></tr>';
-  var monBudget=monLabels.map(function(m,mi){var s=0;names.forEach(function(c){var arr=(yd&&yd.b&&yd.b[c])||[];s+=parseFloat(arr[mi])||0;});return s;});
+  var monBudget=monLabels.map(function(m,mi){return specialMonthBudget(yd,names,mi);});
   var monActual=monLabels.map(function(m,mi){return specialSettleSum(yr+'-'+String(mi+1).padStart(2,'0'));});
   var bodyRows=names.map(function(c){
     var arr=(yd&&yd.b&&yd.b[c])||[0,0,0,0,0,0,0,0,0,0,0,0];
