@@ -3189,7 +3189,6 @@ function updateProgressBadge(){
 }
 
 // ── 시나리오 비교 ────────────────────────────────────────
-let scenarioChart=null;
 function renderScenario(){
   try{
 
@@ -3221,29 +3220,21 @@ function renderScenario(){
   });
   // 위기 구간 표시용 annotation 대신 labels에 ⚠ 표시
   const chartLabels=years.map(y=>crisisYrs.some(cy=>y>=cy&&y<cy+crisisDur)?y+"년⚠":y+"년");
-  // Chart
-  if(scenarioChart){scenarioChart.destroy();scenarioChart=null;}
-  const ctx=document.getElementById("scenarioChart");
-  if(ctx){
-    const nc=document.createElement("canvas");nc.id="scenarioChart";nc.style="width:100%!important;height:260px!important";
-    ctx.parentNode.replaceChild(nc,ctx);
-    scenarioChart=new Chart(nc,{
-      platform:RsZoomPlatform||undefined,
-      type:"line",
-      data:{labels:chartLabels,datasets},
-      options:{
-        responsive:true,maintainAspectRatio:false,
-        plugins:{
-          legend:{position:"top",labels:{font:{family:"DM Sans",size:12},boxWidth:14}},
-          tooltip:{callbacks:{label:ctx=>ctx.dataset.label+": "+ctx.parsed.y.toFixed(longUnit<1?1:2)+"억원"}}
-        },
-        scales:{
-          x:{ticks:{font:{size:11}},grid:{display:false}},
-          y:{ticks:{font:{size:11},callback:v=>v+"억"},grid:{color:"#f0f0f0"}}
-        }
+  mkChart("scenarioChart",{
+    type:"line",
+    data:{labels:chartLabels,datasets},
+    options:{
+      responsive:true,maintainAspectRatio:false,
+      plugins:{
+        legend:{position:"top",labels:{font:{family:"DM Sans",size:12},boxWidth:14}},
+        tooltip:{callbacks:{label:ctx=>ctx.dataset.label+": "+ctx.parsed.y.toFixed(longUnit<1?1:2)+"억원"}}
+      },
+      scales:{
+        x:{ticks:{font:{size:11}},grid:{display:false}},
+        y:{ticks:{font:{size:11},callback:v=>v+"억"},grid:{color:"#f0f0f0"}}
       }
-    });
-  }
+    }
+  });
   // 요약 표
   const milestones=[5,10,15,20,25,30].filter(m=>m<=period);
   const scenarioResults=rates.map(sc=>{

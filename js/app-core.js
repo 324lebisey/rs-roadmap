@@ -1,6 +1,7 @@
-/* 엑셀(xlsx)·표 캡처(html2canvas) 라이브러리는 처음 쓸 때만 CDN에서 불러온다(매 방문 약 1MB 절약).
+/* 엑셀·표 캡처·차트 라이브러리는 처음 쓸 때만 CDN에서 불러온다.
    주소·무결성 해시는 예전 <script> 태그와 같다. 실패하면 다음 시도 때 다시 불러온다. */
 var RS_LIBS={
+  chart:{src:'https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js',sri:'sha512-CQBWl4fJHWbryGE+Pc7UAxWMUMNMWzWxF4SQo9CgkJIN1kx6djDQZjh3Y8SZ1d+6I+1zze6Z7kHXO7q3UyZAWw==',ready:function(){return typeof Chart!=='undefined';}},
   xlsx:{src:'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js',sri:'sha512-r22gChDnGvBylk90+2e/ycr3RVrDi8DIOkIGNhJlKfuyQM4tIRAI062MaV8sfjQKYVGjOBaZBOA87z+IhZE9DA==',ready:function(){return typeof XLSX!=='undefined';}},
   html2canvas:{src:'https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js',sri:'sha512-BNaRQnYJYiPSqHHDb58B0yaPfCu+Wgds8Gp/gU33kqBtgNS4tSPHuGibyoeqMV/TJlSKda6FXzoEyYGjTe+vXA==',ready:function(){return typeof html2canvas!=='undefined';}}
 };
@@ -795,30 +796,52 @@ function showTab(id){
 /* ★ 줌 보정 크기: 데스크톱 섹션은 zoom:1.25인데, Chart.js 4.4.1 getMaximumSize는 부모의 getBoundingClientRect(=줌 반영 크기)로
    캔버스를 잡아 그래프가 1.25배 넓게 그려지고 페이지에 가로 스크롤이 생겼다. 공식 platform 옵션(BasePlatform)으로
    부모의 줌 미반영 내용 크기(clientWidth − 좌우 padding)로 되돌린다. 줌이 없으면(비율 1) 기본 동작 그대로. */
-var RsZoomPlatform=(typeof Chart!=="undefined"&&Chart.DomPlatform)?class extends Chart.DomPlatform{
-  getMaximumSize(canvas,w,h,ar){
-    const r=super.getMaximumSize(canvas,w,h,ar);
-    const p=canvas&&canvas.parentNode;
-    if(w!==undefined||h!==undefined||!p||!p.offsetWidth||!p.getBoundingClientRect)return r;
-    const z=p.getBoundingClientRect().width/p.offsetWidth;
-    if(!(z>0)||Math.abs(z-1)<0.01)return r;
-    const cs=getComputedStyle(p);
-    const pw=p.clientWidth-(parseFloat(cs.paddingLeft)||0)-(parseFloat(cs.paddingRight)||0);
-    const ph=p.clientHeight-(parseFloat(cs.paddingTop)||0)-(parseFloat(cs.paddingBottom)||0);
-    const W=Math.max(0,Math.floor(Math.min(pw,r.width)));
-    const H=ar?Math.floor(W/ar):Math.max(0,Math.floor(ph>0?Math.min(ph,r.height):r.height/z));
-    return {width:W,height:H};
-  }
-}:null;
+let RsZoomPlatform;
+const pendingCharts=new WeakMap();
+function rsMakeZoomPlatform(){
+  return class extends Chart.DomPlatform{
+    getMaximumSize(canvas,w,h,ar){
+      const r=super.getMaximumSize(canvas,w,h,ar);
+      const p=canvas&&canvas.parentNode;
+      if(w!==undefined||h!==undefined||!p||!p.offsetWidth||!p.getBoundingClientRect)return r;
+      const z=p.getBoundingClientRect().width/p.offsetWidth;
+      if(!(z>0)||Math.abs(z-1)<0.01)return r;
+      const cs=getComputedStyle(p);
+      const pw=p.clientWidth-(parseFloat(cs.paddingLeft)||0)-(parseFloat(cs.paddingRight)||0);
+      const ph=p.clientHeight-(parseFloat(cs.paddingTop)||0)-(parseFloat(cs.paddingBottom)||0);
+      const W=Math.max(0,Math.floor(Math.min(pw,r.width)));
+      const H=ar?Math.floor(W/ar):Math.max(0,Math.floor(ph>0?Math.min(ph,r.height):r.height/z));
+      return {width:W,height:H};
+    }
+  };
+}
 function mkChart(id,config){
-  if(charts[id]){charts[id].destroy();charts[id]=null;}
   const el=g(id);
+  if(typeof Chart==='undefined'){
+    // 부팅 중 다른 탭을 그릴 때는 다운로드를 시작하지 않는다.
+    if(!el||!el.getClientRects().length)return;
+    const alreadyQueued=pendingCharts.has(el);
+    pendingCharts.set(el,config);
+    if(alreadyQueued)return;
+    const firstRequest=!_rsLibLoading.chart;
+    rsLoadLib('chart').then(function(){
+      const latestConfig=pendingCharts.get(el);
+      pendingCharts.delete(el);
+      if(g(id)===el&&el.getClientRects().length)mkChart(id,latestConfig);
+    },function(){
+      pendingCharts.delete(el);
+      if(firstRequest)showToast('차트를 불러오지 못했어요. 화면을 다시 열어 주세요.');
+    });
+    return;
+  }
+  if(charts[id]){charts[id].destroy();charts[id]=null;}
   if(!el)return;
   // 캔버스를 교체해서 완전히 초기화
   const parent=el.parentNode;
   const newCanvas=document.createElement("canvas");
   newCanvas.id=id;newCanvas.className=el.className;
   parent.replaceChild(newCanvas,el);
+  if(!RsZoomPlatform&&Chart.DomPlatform)RsZoomPlatform=rsMakeZoomPlatform();
   if(RsZoomPlatform&&!config.platform)config.platform=RsZoomPlatform;
   charts[id]=new Chart(newCanvas,config);
   if(id==='dlMonthChart'||id==='dlWeekChart'||id==='spMonthChart'||id==='spCatChart')dlBindChartHover(charts[id]);
