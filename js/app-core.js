@@ -774,6 +774,7 @@ function showTab(id){
     if(!moneyPlanPledgePlayed){
       openMoneyPledge();
       moneyPlanPledgePlayed=true;
+      try{sessionStorage.setItem('rs_moneyplan_pledge_played','1');}catch(_){}
     }
   }
   if(id==="roadmap"){

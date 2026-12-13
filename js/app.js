@@ -159,15 +159,22 @@ function registerAppListeners(){
 }
 
 try{
+  const refreshed=performance.getEntriesByType?.('navigation')[0]?.type==='reload';
   let pledgeRestore=null;
   try{
     pledgeRestore=sessionStorage.getItem('rs_pledge_restore');
     sessionStorage.removeItem('rs_pledge_restore');
+    if(pledgeRestore!==null){
+      moneyPlanPledgePlayed=pledgeRestore==='played';
+    }else if(refreshed){
+      moneyPlanPledgePlayed=sessionStorage.getItem('rs_moneyplan_pledge_played')==='1';
+    }else{
+      sessionStorage.removeItem('rs_moneyplan_pledge_played');
+    }
   }catch(_){}
-  moneyPlanPledgePlayed=pledgeRestore==='played';
   initApp();
   syncMoneyPlanYear();
-  if(pledgeRestore===null)openMoneyPledge();
+  if(!refreshed&&pledgeRestore===null)openMoneyPledge();
 }finally{
   document.body.removeAttribute('data-pledge-startup');
 }
