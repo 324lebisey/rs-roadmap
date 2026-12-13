@@ -757,6 +757,7 @@ function crBlur(el){
   save();
 }
 
+let moneyPlanPledgePlayed=false;
 function showTab(id){
   document.querySelectorAll(".tab").forEach(t=>t.classList.toggle("active",(t.getAttribute("onclick")||"").indexOf("'"+id+"'")>=0));
   document.querySelectorAll(".section").forEach(s=>s.classList.toggle("active",s.id===id));
@@ -770,7 +771,10 @@ function showTab(id){
   if(id==="dashboard")renderDashboard();
   if(id==="moneyplan"){
     renderMoneyPlan();
-    openMoneyPledge();
+    if(!moneyPlanPledgePlayed){
+      openMoneyPledge();
+      moneyPlanPledgePlayed=true;
+    }
   }
   if(id==="roadmap"){
     showRmSub(rmTab);

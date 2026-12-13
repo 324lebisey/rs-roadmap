@@ -107,22 +107,70 @@ function exportData(){
   showToast(_flushOk?("✅ 백업 완료 — "/*@comm-start*/+"프로젝트 "+_pc+"개 · "/*@comm-end*/+"일일기록 "+_dc+"건 포함"):("⚠️ 저장에 실패한 상태로 백업했어요 ("/*@comm-start*/+"프로젝트 "+_pc+"개 · "/*@comm-end*/+"일일기록 "+_dc+"건) — 방금 입력분이 빠졌을 수 있어요"));
   markBackupDone();
 }
-function _rsApplyPayload(parsed){
+function _rsApplyPayload(parsed,inPlace){
+  const entries=new Map();
   if(parsed&&parsed.__rsBackup){
-    // 새 형식: 데이터+테마+폰트
-    localStorage.setItem("rs7",parsed.data||"{}");
-    if(parsed.theme)localStorage.setItem("rs_theme",parsed.theme);
-    if(parsed.fontStep!==""&&parsed.fontStep!=null)localStorage.setItem("rs_fontstep",parsed.fontStep);
-    if(parsed.extra&&typeof parsed.extra==="object"){RS_EXTRA_KEYS.forEach(function(k){if(Object.prototype.hasOwnProperty.call(parsed.extra,k))localStorage.setItem(k,parsed.extra[k]);});}
+    entries.set('rs7',parsed.data||'{}');
+    if(parsed.theme)entries.set('rs_theme',parsed.theme);
+    if(parsed.fontStep!==''&&parsed.fontStep!=null)entries.set('rs_fontstep',parsed.fontStep);
+    if(parsed.extra&&typeof parsed.extra==='object')RS_EXTRA_KEYS.forEach(function(key){
+      if(Object.prototype.hasOwnProperty.call(parsed.extra,key))entries.set(key,parsed.extra[key]);
+    });
   }else{
-    // 옛 형식(rs7 데이터만) — 하위호환
-    localStorage.setItem("rs7",JSON.stringify(parsed));
+    entries.set('rs7',JSON.stringify(parsed));
   }
+  if(inPlace)return restoreLocalBackup(entries);
+  entries.forEach((value,key)=>localStorage.setItem(key,value));
   // ★ 언로드 직전 beforeunload → save()가 "빈 메모리"로 방금 불러온 rs7을 덮어쓰는 것을 차단.
   //   (이 한 줄이 없어서 불러오기가 통째로 무효화됐다 — 세션 43)
   _preventSave=true;
   try{clearTimeout(_saveSoonT);}catch(_){}
+  // 복원으로 새로고침할 때 이번 실행의 서약서 상영 여부를 넘긴다.
+  try{sessionStorage.setItem('rs_pledge_restore',moneyPlanPledgePlayed?'played':'pending');}catch(_){}
   location.reload();
+}
+function restoreLocalBackup(entries){
+  const previous=new Map();
+  const touched=new Set();
+  let reloadingState=false;
+  const wasLocked=window._rsLoadError;
+  try{
+    const data=JSON.parse(entries.get('rs7'));
+    if(!data||Array.isArray(data)||typeof data!=='object')throw new Error('잘못된 백업 데이터');
+    for(const key of ['rs7','rs_theme','rs_fontstep',...RS_EXTRA_KEYS]){
+      previous.set(key,localStorage.getItem(key));
+    }
+    for(const [key,value] of entries){
+      if(previous.get(key)===String(value))continue;
+      localStorage.setItem(key,value);
+      touched.add(key);
+    }
+    clearTimeout(_saveSoonT);
+    window._rsLoadError=false;
+    reloadingState=true;
+    initApp(true);
+    rsMarkSigBaseline();
+    showToast('백업을 불러왔어요.');
+    return true;
+  }catch(error){
+    try{
+      const keys=reloadingState?previous.keys():touched;
+      const rollback=[...keys].filter(key=>localStorage.getItem(key)!==previous.get(key));
+      rollback.forEach(key=>localStorage.removeItem(key));
+      rollback.forEach(key=>{
+        const value=previous.get(key);
+        if(value!==null)localStorage.setItem(key,value);
+      });
+      if(reloadingState)initApp(true);
+      window._rsLoadError=wasLocked;
+      showToast('백업을 불러오지 못했어요. 파일이나 저장 공간을 확인해 주세요.');
+    }catch(rollbackError){
+      window._rsLoadError=true;
+      showToast('기존 기록을 복구하지 못해 저장을 잠갔어요.');
+      console.error('백업 복원 되돌리기 오류:',rollbackError);
+    }
+    return false;
+  }
 }
 function importData(){
   /* Safari: 페이지에 안 붙은 input은 파일 고르는 동안 사라져 onchange가 안 불린다(상단 메뉴는 클릭 직후 닫혀 더 그렇다) → body에 숨겨 붙여 둔다. 다음 호출 때 정리 */
@@ -138,7 +186,7 @@ function importData(){
         // 백업 표시(__rsBackup) 없는 옛 형식은 rs7 대표 키가 있어야만 받는다 — 엉뚱한 .json이 메인 데이터를 덮어쓰는 것 차단
         if(!parsed||typeof parsed!=="object"||(parsed.__rsBackup!==1&&!("sY" in parsed)&&!("YR" in parsed))){showToast("유효하지 않은 백업 파일입니다.");return;}
         rsConfirm(f.name+" 파일로 되돌릴까요?\n지금 이 기기의 기록은 모두 이 파일 내용으로 바뀌어요.\n되돌릴 수 없어요.",function(){
-          _rsApplyPayload(parsed);
+          _rsApplyPayload(parsed,true);
         });
       }catch(err){alert("유효하지 않은 백업 파일입니다.");}
     };

@@ -1,4 +1,21 @@
 function initApp(){
+  const restoring=arguments[0]===true;
+  const previousTab=restoring?getActiveTab():null;
+  if(restoring){
+    assets=null; assetHistory=null; loanOvVer++; loanOvCache={};
+    dailyReview=null; catHidden=null; mealData=null; spendRules=null; resistData=null;
+    specialPlanData=null; specialOvVer++; specialOvCache={};
+    dailyBudgetMap={}; weeklyBudgetMap={}; monthlyBudgetMap={};
+    catWeeklyBudget={}; catMonthlyBudget={}; catWeeklyPast={}; catMonthlyPast={};
+    dlCalLayers={payout:1,fixed:1,record:1,income:1,mood:1};
+    weekStartDay=1; settleStartDay=1; settleShortMode='last';
+    shUnit=parseInt(localStorage.getItem('rs_shunit'),10)||1;
+    mdUnit=parseInt(localStorage.getItem('rs_mdunit'),10)||1;
+    lgUnit=parseInt(localStorage.getItem('rs_lgunit'),10)||1;
+    const restoredRoadmap=localStorage.getItem('rs_rmtab');
+    rmTab=['short','mid','long'].includes(restoredRoadmap)?restoredRoadmap:'long';
+    /*@comm-start*/renderProjCal._open=localStorage.getItem('rs_pcal_open')!=='0';/*@comm-end*/
+  }
   try{loadDaily();}catch(e){}
   try{loadDailyLink();}catch(e){}
   try{loadDailyCats();renderCatOptions();}catch(e){}
@@ -13,33 +30,34 @@ function initApp(){
   try{applyMealOn();}catch(e){}
   // 데이터 로딩
   try{
-    var d=JSON.parse(localStorage.getItem("rs7")||"null");
+    var d=JSON.parse(localStorage.getItem("rs7")||"{}");
     if(d){
-      ["sY","sA","sV","mdY","mdA","mdV","shYear","period"].forEach(function(k){if(d[k])g(k).value=d[k];});
-      if(d.YR)YR=d.YR; if(d.ET)ET=d.ET; if(d.EI)EI=d.EI;
-      if(d.CRISIS&&Array.isArray(d.CRISIS))CRISIS=d.CRISIS;
-      if(d.longUnit)longUnit=d.longUnit;
-      if(d.CS)CS=d.CS; if(d.milestones)milestones=d.milestones; if(d.children)children=d.children; if(d.SP)SP=d.SP;
-      if(typeof d.reOn==='boolean')reOn=d.reOn; if(d.reP)reP=d.reP; if(d.reL)reL=d.reL; if(d.reR)reR=d.reR; if(Array.isArray(d.aptTargets))aptTargets=d.aptTargets; if(d.reView==='simple'||d.reView==='full')reView=d.reView; /* 내 집 갈아타기 */
-      if(Array.isArray(d.assetBlocks))assetBlocks=d.assetBlocks; if(d.abV)abV=d.abV; /* 자산 구역 */
-      if(Array.isArray(d.lgRowOrder))lgRowOrder=d.lgRowOrder; /* 장기 행 순서 */
-      if(d.shData)shData=d.shData; if(d.mdYR)mdYR=d.mdYR;
-      if(d.nyHide)nyHide=parseInt(d.nyHide)||0;   /* 새해 열기 배너 닫음 */
-      if(d.monthlyArchive){monthlyArchive=d.monthlyArchive;Object.keys(monthlyArchive).forEach(function(k){monthlyArchive[k]=_migRetroArr(monthlyArchive[k]);});}
-      if(d.userGrade)userGrade=d.userGrade;   /* 저장 데이터 복원 (세션 44) */
-    if(d.projRates)projRates=d.projRates;
-    if(d.projSchedule)projSchedule=d.projSchedule;
-    if(d.projTerm)projTerm=d.projTerm;if(d.projRepay)projRepay=d.projRepay;if(d.projEarly)projEarly=d.projEarly;if(d.projAssetHide)projAssetHide=d.projAssetHide;if(d.projOverride)projOverride=d.projOverride;
-    if(d.projBonus)projBonus=d.projBonus;if(d.projBonusOn)projBonusOn=d.projBonusOn;
-    if(!d.projBonus&&d.projMaturityBonusOn){ /* 구버전 만기 보너스(단일값) → 새 다중구간 배열로 1회 이관 */
-      Object.keys(d.projMaturityBonusOn).forEach(function(pid){
-        var n=parseFloat(d.projMaturityBonus&&d.projMaturityBonus[pid]);
-        if(n>0){projBonus[pid]=[{at:'mat',pct:n}];projBonusOn[pid]=true;}
-      });
-    }
-    if(d.projRateStep)projRateStep=d.projRateStep;if(d.projRateStepOn)projRateStepOn=d.projRateStepOn;if(d.projAddInv)projAddInv=d.projAddInv;if(d.projExtRateOn)projExtRateOn=d.projExtRateOn;if(d.projExtRate)projExtRate=d.projExtRate;if(d.projExtFrom)projExtFrom=d.projExtFrom;if(d.projOwner)projOwner=d.projOwner;if(d.projInclude)projInclude=d.projInclude;if(d.projMemo)projMemo=d.projMemo;if(Array.isArray(d.projSummaryPick)&&d.projSummaryPick.length)projSummaryPick=d.projSummaryPick;if(typeof d.projSummaryFamily==='boolean')projSummaryFamily=d.projSummaryFamily;if(d.userProjects)userProjects=d.userProjects;
+      ["sY","sA","sV","mdY","mdA","mdV","shYear","period"].forEach(function(k){if(d[k]||restoring)g(k).value=d[k]??g(k).defaultValue;});
+      YR=d.YR||{}; ET=d.ET||{}; EI=d.EI||{};
+      CRISIS=Array.isArray(d.CRISIS)?d.CRISIS:[2030,2040,2050];
+      longUnit=d.longUnit||0.1;
+      CS=d.CS||{}; milestones=d.milestones||[]; children=d.children||[]; SP=d.SP||[];
+      reOn=d.reOn===true; reP=d.reP||{}; reL=d.reL||{}; reR=d.reR||{}; aptTargets=Array.isArray(d.aptTargets)?d.aptTargets:[]; reView=d.reView==='simple'?'simple':'full'; /* 내 집 갈아타기 */
+      assetBlocks=Array.isArray(d.assetBlocks)?d.assetBlocks:[]; abV=d.abV||{}; /* 자산 구역 */
+      lgRowOrder=Array.isArray(d.lgRowOrder)?d.lgRowOrder:[]; /* 장기 행 순서 */
+      shData=d.shData||{savings:{},income:{},target:{}}; mdYR=d.mdYR||{};
+      nyHide=parseInt(d.nyHide)||0;   /* 새해 열기 배너 닫음 */
+      monthlyArchive=d.monthlyArchive||{};
+      Object.keys(monthlyArchive).forEach(function(k){monthlyArchive[k]=_migRetroArr(monthlyArchive[k]);});
+      userGrade=d.userGrade||null;   /* 저장 데이터 복원 (세션 44) */
+      projRates=d.projRates||{};
+      projSchedule=d.projSchedule||{};
+      projTerm=d.projTerm||{};projRepay=d.projRepay||{};projEarly=d.projEarly||{};projAssetHide=d.projAssetHide||{};projOverride=d.projOverride||{};
+      projBonus=d.projBonus||{};projBonusOn=d.projBonusOn||{};
+      if(!d.projBonus&&d.projMaturityBonusOn){ /* 구버전 만기 보너스(단일값) → 새 다중구간 배열로 1회 이관 */
+        Object.keys(d.projMaturityBonusOn).forEach(function(pid){
+          var n=parseFloat(d.projMaturityBonus&&d.projMaturityBonus[pid]);
+          if(n>0){projBonus[pid]=[{at:'mat',pct:n}];projBonusOn[pid]=true;}
+        });
+      }
+      projRateStep=d.projRateStep||{};projRateStepOn=d.projRateStepOn||{};projAddInv=d.projAddInv||{};projExtRateOn=d.projExtRateOn||{};projExtRate=d.projExtRate||{};projExtFrom=d.projExtFrom||{};projOwner=d.projOwner||{};projInclude=d.projInclude||{};projMemo=d.projMemo||{};projSummaryPick=Array.isArray(d.projSummaryPick)&&d.projSummaryPick.length?d.projSummaryPick:['inv','mo','cum','mat3'];projSummaryFamily=d.projSummaryFamily!==false;userProjects=d.userProjects||[];
+      projInvest=d.projInvest||{};
       if(d.projInvest){
-        projInvest=d.projInvest;
         Object.keys(projInvest).forEach(function(k){
           if(typeof projInvest[k]==="object"&&projInvest[k]!==null){
             var old=projInvest[k];
@@ -48,21 +66,22 @@ function initApp(){
           }
         });
       }
-      if(d.customRows)customRows=d.customRows;
-      if(d.rowLabels)rowLabels=d.rowLabels;
-      if(d.customRowsMid)customRowsMid=d.customRowsMid;
-      if(d.customRowsShort)customRowsShort=d.customRowsShort;
-      if(d.shRowOrder)shRowOrder=d.shRowOrder;
-      if(d.shHiddenBase)shHiddenBase=d.shHiddenBase;
-      if(Array.isArray(d.shExclIds))shExclIds=d.shExclIds; /* 단기 넣기/빼기 */
-      if(d.mdRowOrder)mdRowOrder=d.mdRowOrder;
-      if(d.shCustomOnly!=null)shCustomOnly=d.shCustomOnly;
-      if(d.customData)customData=d.customData;
-      if(d.customNotes)customNotes=d.customNotes;
-      if(d.customSectionName)customSectionName=d.customSectionName;
+      customRows=d.customRows||[{id:'et_default',label:'이벤트/목표'}];
+      rowLabels=d.rowLabels||{};
+      customRowsMid=d.customRowsMid||[];
+      customRowsShort=d.customRowsShort||[];
+      shRowOrder=d.shRowOrder||[];
+      shHiddenBase=d.shHiddenBase||[];
+      shExclIds=Array.isArray(d.shExclIds)?d.shExclIds:[]; /* 단기 넣기/빼기 */
+      mdRowOrder=d.mdRowOrder||[];
+      shCustomOnly=d.shCustomOnly??false;
+      customData=d.customData||{};
+      customNotes=d.customNotes||{};
+      customSectionName=d.customSectionName||'인생 계획';
     }
   }catch(e){
     console.error("데이터 로드 오류:",e);
+    if(restoring)throw e;
     window._rsLoadError=true; // 부분 복원 상태 → save()가 rs7을 덮어쓰면 미복원 데이터(로드맵 등)가 영구 삭제됨. 저장 잠금.
     try{showToast("⚠️ 저장된 데이터를 불러오지 못했어요. 덮어쓰기를 막기 위해 저장을 잠갔어요 — 메뉴 › 백업으로 먼저 내보내 주세요.");}catch(_){}
   }
@@ -75,20 +94,7 @@ function initApp(){
     if(!(parseInt(g("sV").value)>0))g("sV").value=10000;
   }
   // 렌더링
-/*@comm-start*/  try{initDragDrop();}catch(e){}/*@comm-end*/
-  try{initPaste();}catch(e){}
-  window.addEventListener('beforeunload',function(){if(!_preventSave)save();});
-  window.addEventListener('beforeunload',rsUnloadWarn);   // 위 save() 뒤에 등록 — 저장이 끝난 상태로 비교
-  document.addEventListener('visibilitychange',function(){if(!document.hidden){try{checkBackupReminder();}catch(e){}}});
-  // ri(수익률)/si(저축) 입력: blur 시에만 재계산
-  document.addEventListener('change',function(e){
-    var t=e.target;
-    if(!t)return;
-    var cls=t.className||'';
-    if(cls.indexOf('ri')>=0||cls.indexOf('si')>=0){recalc();save();}
-    if(cls.indexOf('ev-in')>=0||cls.indexOf('ev-cell')>=0||cls.indexOf('cr-cell')>=0||cls.indexOf('qa')>=0){save();}
-    if(cls.indexOf('invest-input')>=0){/*@comm-start*/renderSP();/*@comm-end*/renderShort();if(typeof renderMoIncome==='function')renderMoIncome(dailyDate||todayStr());save();}
-  });
+  if(!restoring)registerAppListeners();
 
   // 수익률 일괄 변경 기본값: 현재 시작연도~종료연도
   try{
@@ -118,14 +124,50 @@ function initApp(){
   try{if(_driveAvailable()){var _dsb=g('driveSaveBtn'),_dlb=g('driveLoadBtn');if(_dsb)_dsb.style.display='inline-flex';if(_dlb)_dlb.style.display='inline-flex';}}catch(e){}
   /* 첫 사용자는 일일 뷰(스타터 안내문)로, 기록이 있는 사람(백업 불러오기 포함)은 달력부터.
      판정은 백업 리마인드와 같은 _rsHasRealData() 하나를 재사용한다(새 기준 만들지 않음). */
-  try{if(_rsHasRealData())setDailyView('calendar');}catch(e){}
+  if(restoring){
+    dlPending=[]; dailyDate=todayStr();
+    resetDailyForm(); renderPending(); dlClearSearch();
+    if(g('monthYear').options.length)loadMonthlyData();
+  }
+  try{
+    if(_rsHasRealData())setDailyView('calendar');
+    else if(restoring)setDailyView('daily');
+  }catch(e){}
   // 시작 화면 — 사용자가 고른 게 daily가 아니면 그 탭으로. 안 골랐으면 지금처럼 daily 그대로(기존 동작 안 바뀜)
-  try{var _dt=getDefaultTab();if(_dt!=='daily')showTab(_dt);}catch(e){}
+  try{
+    const tab=previousTab||getDefaultTab();
+    if(restoring&&['short','mid','long'].includes(tab))showRmSub(tab);
+    else if(restoring&&tab==='moneyplan')renderMoneyPlan();
+    else if(restoring||tab!=='daily')showTab(tab);
+  }catch(e){}
 }
+function registerAppListeners(){
+/*@comm-start*/  try{initDragDrop();}catch(e){}/*@comm-end*/
+  try{initPaste();}catch(e){}
+  window.addEventListener('beforeunload',function(){if(!_preventSave)save();});
+  window.addEventListener('beforeunload',rsUnloadWarn);   // 위 save() 뒤에 등록 — 저장이 끝난 상태로 비교
+  document.addEventListener('visibilitychange',function(){if(!document.hidden){try{checkBackupReminder();}catch(e){}}});
+  // ri(수익률)/si(저축) 입력: blur 시에만 재계산
+  document.addEventListener('change',function(e){
+    var t=e.target;
+    if(!t)return;
+    var cls=t.className||'';
+    if(cls.indexOf('ri')>=0||cls.indexOf('si')>=0){recalc();save();}
+    if(cls.indexOf('ev-in')>=0||cls.indexOf('ev-cell')>=0||cls.indexOf('cr-cell')>=0||cls.indexOf('qa')>=0){save();}
+    if(cls.indexOf('invest-input')>=0){/*@comm-start*/renderSP();/*@comm-end*/renderShort();if(typeof renderMoIncome==='function')renderMoIncome(dailyDate||todayStr());save();}
+  });
+}
+
 try{
+  let pledgeRestore=null;
+  try{
+    pledgeRestore=sessionStorage.getItem('rs_pledge_restore');
+    sessionStorage.removeItem('rs_pledge_restore');
+  }catch(_){}
+  moneyPlanPledgePlayed=pledgeRestore==='played';
   initApp();
   syncMoneyPlanYear();
-  openMoneyPledge();
+  if(pledgeRestore===null)openMoneyPledge();
 }finally{
   document.body.removeAttribute('data-pledge-startup');
 }
